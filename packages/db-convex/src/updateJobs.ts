@@ -1,7 +1,17 @@
-import type { UpdateJobs } from 'payload'
+import type { Job, UpdateJobs } from 'payload'
 
 import type { ConvexAdapter } from './types.js'
 
-export const updateJobs: UpdateJobs = function updateJobs(this: ConvexAdapter) {
-  return Promise.reject(new Error('updateJobs is not implemented yet'))
+import { getClient, mutationRef, normalizeSort } from './refs.js'
+
+export const updateJobs: UpdateJobs = async function updateJobs(this: ConvexAdapter, args) {
+  const client = getClient(this)
+
+  return (client.mutation(mutationRef('payload/jobs:updateJobs'), {
+    id: args.id,
+    data: args.data,
+    limit: args.limit,
+    sort: normalizeSort(args.sort),
+    where: args.where,
+  })) as Promise<Job[] | null>
 }

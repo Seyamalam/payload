@@ -1,7 +1,14 @@
-import type { FindOne } from 'payload'
+import type { FindOne, FindOneArgs, TypeWithID } from 'payload'
 
 import type { ConvexAdapter } from './types.js'
 
-export const findOne: FindOne = function findOne(this: ConvexAdapter) {
-  return Promise.reject(new Error('findOne is not implemented yet'))
+import { getClient, queryRef } from './refs.js'
+
+export const findOne: FindOne = async function findOne<T = TypeWithID>(this: ConvexAdapter, args: FindOneArgs) {
+  const client = getClient(this)
+
+  return (client.query(queryRef('payload/collections:findOne'), {
+    collection: args.collection,
+    where: args.where,
+  })) as Promise<null | T>
 }

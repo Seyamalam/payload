@@ -1,7 +1,14 @@
-import type { UpdateGlobal } from 'payload'
+import type { UpdateGlobal, UpdateGlobalArgs } from 'payload'
 
 import type { ConvexAdapter } from './types.js'
 
-export const updateGlobal: UpdateGlobal = function updateGlobal(this: ConvexAdapter) {
-  return Promise.reject(new Error('updateGlobal is not implemented yet'))
+import { getClient, mutationRef } from './refs.js'
+
+export const updateGlobal: UpdateGlobal = async function updateGlobal<T extends Record<string, unknown>>(this: ConvexAdapter, args: UpdateGlobalArgs<T>) {
+  const client = getClient(this)
+
+  return (client.mutation(mutationRef('payload/globals:updateGlobal'), {
+    slug: args.slug,
+    data: args.data,
+  })) as Promise<T>
 }

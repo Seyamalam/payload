@@ -2,8 +2,13 @@ import type { CountGlobalVersions } from 'payload'
 
 import type { ConvexAdapter } from './types.js'
 
-export const countGlobalVersions: CountGlobalVersions = function countGlobalVersions(
-  this: ConvexAdapter,
-) {
-  return Promise.reject(new Error('countGlobalVersions is not implemented yet'))
+import { getClient, queryRef } from './refs.js'
+
+export const countGlobalVersions: CountGlobalVersions = async function countGlobalVersions(this: ConvexAdapter, args) {
+  const client = getClient(this)
+
+  return (client.query(queryRef('payload/versions:countGlobalVersions'), {
+    global: args.global,
+    where: args.where,
+  })) as Promise<{ totalDocs: number }>
 }

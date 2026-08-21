@@ -1,7 +1,19 @@
-import type { QueryDrafts } from 'payload'
+import type { PaginatedDocs, QueryDrafts, QueryDraftsArgs, TypeWithID } from 'payload'
 
 import type { ConvexAdapter } from './types.js'
 
-export const queryDrafts: QueryDrafts = function queryDrafts(this: ConvexAdapter) {
-  return Promise.reject(new Error('queryDrafts is not implemented yet'))
+import { getClient, normalizeSort, queryRef } from './refs.js'
+
+export const queryDrafts: QueryDrafts = async function queryDrafts<T = TypeWithID>(this: ConvexAdapter, args: QueryDraftsArgs) {
+  const client = getClient(this)
+
+  return (client.query(queryRef('payload/versions:queryDrafts'), {
+    collection: args.collection,
+    limit: args.limit,
+    locale: args.locale,
+    page: args.page,
+    pagination: args.pagination,
+    sort: normalizeSort(args.sort),
+    where: args.where,
+  })) as Promise<PaginatedDocs<T>>
 }

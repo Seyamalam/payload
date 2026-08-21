@@ -2,6 +2,15 @@ import type { UpdateOne } from 'payload'
 
 import type { ConvexAdapter } from './types.js'
 
-export const updateOne: UpdateOne = function updateOne(this: ConvexAdapter) {
-  return Promise.reject(new Error('updateOne is not implemented yet'))
+import { getClient, mutationRef } from './refs.js'
+
+export const updateOne: UpdateOne = async function updateOne(this: ConvexAdapter, args) {
+  const client = getClient(this)
+
+  return (client.mutation(mutationRef('payload/collections:updateOne'), {
+    id: args.id,
+    collection: args.collection,
+    data: args.data,
+    where: args.where,
+  })) as Promise<Document>
 }
