@@ -28,6 +28,17 @@ const testsCollection: CollectionConfig = {
   versions: { drafts: true },
 }
 
+const localizedSlug = 'localized-tests'
+
+const localizedCollection: CollectionConfig = {
+  fields: [
+    { name: 'title', type: 'text', localized: true },
+    { name: 'priority', type: 'number' },
+  ],
+  slug: localizedSlug,
+  versions: { drafts: true },
+}
+
 let payload: Payload
 
 async function getTestPayload(): Promise<Payload> {
@@ -37,9 +48,16 @@ async function getTestPayload(): Promise<Payload> {
 
   const config = await buildConfig({
     admin: { disable: true },
-    collections: [testsCollection],
+    collections: [testsCollection, localizedCollection],
     db: convexAdapter({ url: CONVEX_URL }),
     graphQL: { disable: true },
+    localization: {
+      defaultLocale: 'en',
+      locales: [
+        { code: 'en', label: 'EN' },
+        { code: 'es', label: 'ES' },
+      ],
+    },
     secret: 'convex-integration-test-secret',
     typescript: { autoGenerate: false },
   })
@@ -50,13 +68,13 @@ async function getTestPayload(): Promise<Payload> {
 }
 
 describe.skipIf(!CONVEX_URL)('db-convex integration', () => {
-  const createdIDs: string[] = []
+  const createdIDs: { collection: string; id: string }[] = []
 
   afterEach(async () => {
     const instance = await getTestPayload()
 
-    for (const id of createdIDs) {
-      await instance.delete({ collection: testsSlug, id })
+    for (const { collection, id } of createdIDs) {
+      await instance.delete({ collection, id })
     }
 
     createdIDs.length = 0
@@ -77,7 +95,7 @@ describe.skipIf(!CONVEX_URL)('db-convex integration', () => {
     })
 
     expect(typeof created.id).toBe('string')
-    createdIDs.push(created.id)
+    createdIDs.push({ collection: testsSlug, id: created.id })
 
     const found = await instance.findByID({ collection: testsSlug, id: created.id })
 
@@ -98,7 +116,7 @@ describe.skipIf(!CONVEX_URL)('db-convex integration', () => {
       data: { priority: 9, title: 'high' },
     })
 
-    createdIDs.push(low.id, high.id)
+    createdIDs.push({ collection: testsSlug, id: low.id }, { collection: testsSlug, id: high.id })
 
     const result = await instance.find({
       collection: testsSlug,
@@ -117,7 +135,7 @@ describe.skipIf(!CONVEX_URL)('db-convex integration', () => {
       data: { title: 'before' },
     })
 
-    createdIDs.push(created.id)
+    createdIDs.push({ collection: testsSlug, id: created.id })
 
     const updated = await instance.update({
       collection: testsSlug,
@@ -137,7 +155,7 @@ describe.skipIf(!CONVEX_URL)('db-convex integration', () => {
       data: { title: 'v1' },
     })
 
-    createdIDs.push(created.id)
+    createdIDs.push({ collection: testsSlug, id: created.id })
 
     const versionsAfterCreate = await instance.db.findVersions({
       collection: testsSlug,
@@ -177,5 +195,123 @@ describe.skipIf(!CONVEX_URL)('db-convex integration', () => {
     await instance.delete({ collection: testsSlug, id: created.id })
 
     await expect(instance.findByID({ collection: testsSlug, id: created.id })).rejects.toThrow()
+  })
+
+  it('should store and resolve localized fields per locale without clobbering', async () => {
+    const instance = await getTestPayload()
+
+    const created = await instance.create({
+      collection: localizedSlug,
+      data: { priority: 1, title: 'hello-en' },
+      locale: 'en',
+    })
+
+    createdIDs.push({ collection: localizedSlug, id: created.id })
+
+    await instance.update({
+      collection: localizedSlug,
+      data: { title: 'hola-es' },
+      id: created.id,
+      locale: 'es',
+    })
+
+    const enDoc = await instance.findByID({
+      collection: localizedSlug,
+      id: created.id,
+      locale: 'en',
+    })
+
+    const esDoc = await instance.findByID({
+      collection: localizedSlug,
+      id: created.id,
+      locale: 'es',
+    })
+
+    expect(enDoc.title).toBe('hello-en')
+    expect(esDoc.title).toBe('hola-es')
+
+    const found = await instance.find({
+      collection: localizedSlug,
+      locale: 'es',
+      where: { title: { equals: 'hola-es' } },
+    })
+
+    expect(found.totalDocs).toBe(1)
+    expect(found.docs[0]?.id).toBe(created.id)
+
+    const notFound = await instance.find({
+      collection: localizedSlug,
+      locale: 'es',
+      where: { title: { equals: 'hello-en' } },
+    })
+
+    expect(notFound.totalDocs).toBe(0)
+  })
+
+  it('should fall back to the requested fallbackLocale for missing values', async () => {
+    const instance = await getTestPayload()
+
+    const created = await instance.create({
+      collection: localizedSlug,
+      data: { title: 'only-en' },
+      locale: 'en',
+    })
+
+    createdIDs.push({ collection: localizedSlug, id: created.id })
+
+    const esDoc = await instance.findByID({
+      collection: localizedSlug,
+      fallbackLocale: 'en',
+      id: created.id,
+      locale: 'es',
+    })
+
+    expect(esDoc.title).toBe('only-en')
+
+    const noFallback = await instance.findByID({
+      collection: localizedSlug,
+      fallbackLocale: 'none',
+      id: created.id,
+      locale: 'es',
+    })
+
+    expect(noFallback.title).toBeUndefined()
+  })
+
+  it('should query drafts against localized version fields', async () => {
+    const instance = await getTestPayload()
+
+    const created = await instance.create({
+      collection: localizedSlug,
+      data: { title: 'v1-en' },
+      locale: 'en',
+    })
+
+    createdIDs.push({ collection: localizedSlug, id: created.id })
+
+    await instance.update({
+      collection: localizedSlug,
+      data: { title: 'draft-es' },
+      draft: true,
+      id: created.id,
+      locale: 'es',
+    })
+
+    const drafts = await instance.db.queryDrafts({
+      collection: localizedSlug,
+      locale: 'es',
+      where: { 'version.title': { equals: 'draft-es' } },
+    })
+
+    expect(drafts.totalDocs).toBe(1)
+    expect(drafts.docs[0]?.id).toBe(created.id)
+
+    const draftsOtherLocale = await instance.db.queryDrafts({
+      collection: localizedSlug,
+      locale: 'es',
+      where: { 'version.title': { equals: 'v1-en' } },
+    })
+
+    expect(draftsOtherLocale.totalDocs).toBe(0)
   })
 })

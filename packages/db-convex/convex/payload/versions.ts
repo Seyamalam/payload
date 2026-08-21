@@ -16,18 +16,6 @@ type StoredVersion = DocBody & {
   parent: string
 }
 
-function versionView(stored: StoredVersion): PayloadDoc {
-  return {
-    ...stored.data,
-    autosave: stored.autosave,
-    createdAt: stored.createdAt,
-    id: stored.parent,
-    latest: stored.latest,
-    parent: stored.parent,
-    updatedAt: stored.updatedAt,
-  }
-}
-
 function versionWrapper(stored: StoredVersion): PayloadDoc {
   return {
     autosave: stored.autosave,
@@ -263,12 +251,16 @@ export const queryDrafts = queryGeneric({
   },
   handler: async (ctx, args) => {
     const stored = await fetchStored(ctx.db, versionsTableName(args.collection))
-    const latestViews = stored
-      .filter((doc) => Boolean((doc as unknown as StoredVersion).latest))
-      .map((doc) => versionView(doc as unknown as StoredVersion))
-    const filtered = latestViews.filter((view) => matchesWhere(view, args.where as Where))
+    const latest = stored.filter((doc) => Boolean((doc as unknown as StoredVersion).latest))
+    const queryViews = latest.map((doc) => ({
+      ...versionWrapper(doc as unknown as StoredVersion),
+      id: (doc as unknown as StoredVersion).parent,
+    }))
+    const filtered = queryViews.filter((view) => matchesWhere(view, args.where as Where))
+    const sorted = sortDocs(filtered, args.sort)
+    const docs = sorted.map(({ version: _snapshot, ...view }) => view)
 
-    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination === false)
+    return paginate(docs, args.limit, args.page, args.pagination === false)
   },
 })
 
