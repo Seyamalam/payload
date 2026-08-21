@@ -24,6 +24,7 @@ import { findGlobal } from './findGlobal.js'
 import { findGlobalVersions } from './findGlobalVersions.js'
 import { findOne } from './findOne.js'
 import { findVersions } from './findVersions.js'
+import { generateConvexSchema } from './generateSchema.js'
 import { init } from './init.js'
 import { queryDrafts } from './queryDrafts.js'
 import { rollbackTransaction } from './rollbackTransaction.js'
@@ -92,3 +93,5 @@ export function convexAdapter(args: Args): DatabaseAdapterObj<ConvexAdapter> {
 }
 
 export type { Args, ConvexAdapter }
+
+export { generateConvexSchema }

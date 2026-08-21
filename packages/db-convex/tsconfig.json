@@ -9,7 +9,7 @@
     "strict": true,
     "lib": ["ES2022"]
   },
-  "exclude": ["dist", "node_modules", "convex"],
+  "exclude": ["dist", "node_modules", "convex", "src/**/*.spec.ts"],
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts", "src/**/*.json"],
   "references": [{ "path": "../payload" }]
 }

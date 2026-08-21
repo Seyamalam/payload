@@ -70,11 +70,7 @@ function paginate(
   }
 }
 
-async function demotePreviousLatest(
-  db: MutationDb,
-  table: string,
-  parent: string,
-): Promise<void> {
+async function demotePreviousLatest(db: MutationDb, table: string, parent: string): Promise<void> {
   const existing = await fetchStored(db, table)
 
   for (const doc of existing) {
@@ -159,8 +155,9 @@ export const countVersions = queryGeneric({
     const stored = await fetchStored(ctx.db, versionsTableName(args.collectionSlug))
 
     return {
-      totalDocs: stored.filter((doc) => matchesWhere(versionView(doc as never), args.where as Where))
-        .length,
+      totalDocs: stored.filter((doc) =>
+        matchesWhere(versionView(doc as never), args.where as Where),
+      ).length,
     }
   },
 })
@@ -185,8 +182,8 @@ export const updateVersion = mutationGeneric({
     if (!target) {
       const stored = await fetchStored(db, table)
 
-      target = stored.find(
-        (doc) => matchesWhere(versionView(doc as unknown as StoredVersion), args.where as Where),
+      target = stored.find((doc) =>
+        matchesWhere(versionView(doc as unknown as StoredVersion), args.where as Where),
       ) as unknown as StoredVersion | undefined
     }
 
@@ -226,12 +223,14 @@ export const deleteVersions = mutationGeneric({
 
     const table = args.collectionSlug
       ? versionsTableName(args.collectionSlug)
-      : `payload_${args.globalSlug}_global_v`
+      : 'payload_global_versions'
+
+    const where = args.globalSlug
+      ? ({ and: [args.where ?? {}, { parent: { equals: args.globalSlug } }] } as Where)
+      : (args.where as Where)
 
     const stored = await fetchStored(db, table)
-    const matching = stored.filter((doc) =>
-      matchesWhere(toView(doc), args.where as Where),
-    )
+    const matching = stored.filter((doc) => matchesWhere(toView(doc), where))
 
     for (const doc of matching) {
       await deleteStoredDoc(db, doc)
