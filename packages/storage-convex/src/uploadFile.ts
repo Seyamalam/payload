@@ -16,6 +16,14 @@ interface UploadFileArgs {
 const mutationRef = (name: string): FunctionReference<'mutation'> =>
   name as unknown as FunctionReference<'mutation'>
 
+const queryRef = (name: string): FunctionReference<'query'> =>
+  name as unknown as FunctionReference<'query'>
+
+type StoredMetadata = {
+  contentType?: string
+  size?: number
+} | null
+
 export async function uploadFile({
   buffer,
   client,
@@ -36,8 +44,10 @@ export async function uploadFile({
     uploadUrl: string
   }
 
+  const body = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+
   const response = await fetch(uploadUrl.uploadUrl, {
-    body: new Uint8Array(buffer),
+    body,
     headers: {
       'Content-Type': mimeType,
     },
@@ -48,13 +58,31 @@ export async function uploadFile({
     throw new Error(`Failed to upload file to Convex storage: ${response.status}`)
   }
 
-  const { storageId } = (await response.json()) as { storageId: string }
+  const parsed = (await response.json()) as { storageId?: unknown }
+
+  if (typeof parsed?.storageId !== 'string' || parsed.storageId.length === 0) {
+    throw new Error('Convex storage upload did not return a valid storageId')
+  }
 
   await client.mutation(mutationRef('payload/files:recordUpload'), {
     contentType: mimeType,
     filename,
     filesize: buffer.length,
     key: fileKey,
-    storageId,
+    storageId: parsed.storageId,
   })
+
+  const stored = (await client.query(queryRef('payload/files:getUrlByKey'), {
+    key: fileKey,
+  })) as StoredMetadata
+
+  if (!stored) {
+    throw new Error(`Convex storage round-trip failed: no metadata found for key "${fileKey}"`)
+  }
+
+  if (typeof stored.size === 'number' && stored.size !== buffer.length) {
+    throw new Error(
+      `Convex storage round-trip size mismatch for "${filename}": expected ${buffer.length}, got ${stored.size}`,
+    )
+  }
 }

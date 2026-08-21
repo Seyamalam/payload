@@ -22,6 +22,7 @@ export const convexStorage: ConvexStorageFactory = (
   init: (incomingConfig: Config): Config => {
     const adapter = createConvexAdapter({
       clientConfig: convexStorageOptions.client,
+      generateURL: convexStorageOptions.generateURL,
       useCompositePrefixes: convexStorageOptions.useCompositePrefixes,
     })
 

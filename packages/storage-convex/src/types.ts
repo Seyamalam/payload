@@ -1,4 +1,8 @@
-import type { ClientUploadsConfig, CollectionOptions  } from '@payloadcms/plugin-cloud-storage/types'
+import type {
+  ClientUploadsConfig,
+  CollectionOptions,
+  GenerateURL,
+} from '@payloadcms/plugin-cloud-storage/types'
 import type { UploadCollectionSlug } from 'payload'
 
 export type { CollectionOptions }
@@ -30,6 +34,12 @@ export interface ConvexStorageOptions {
    */
   collections: Partial<Record<UploadCollectionSlug, Omit<CollectionOptions, 'adapter'> | true>>
   enabled?: boolean
+  /**
+   * Generates the public URL for an uploaded file. Only used when a collection
+   * sets `disablePayloadAccessControl: true`; otherwise file bytes are proxied
+   * through the adapter's static handler, which preserves Payload access control.
+   */
+  generateURL?: GenerateURL
   /**
    * When true, the collection-level prefix and document-level prefix are combined
    * (compositional). When false (default), document prefix overrides collection

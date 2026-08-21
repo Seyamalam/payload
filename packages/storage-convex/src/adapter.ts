@@ -1,4 +1,4 @@
-import type { Adapter, GeneratedAdapter } from '@payloadcms/plugin-cloud-storage/types'
+import type { Adapter, GeneratedAdapter, GenerateURL } from '@payloadcms/plugin-cloud-storage/types'
 
 import type { ConvexClientConfig } from './types.js'
 
@@ -9,15 +9,27 @@ import { uploadFile } from './uploadFile.js'
 
 interface CreateConvexAdapterArgs {
   clientConfig?: ConvexClientConfig
+  generateURL?: GenerateURL
   useCompositePrefixes?: boolean
 }
 
 export function createConvexAdapter({
   clientConfig,
+  generateURL,
   useCompositePrefixes = false,
 }: CreateConvexAdapterArgs): Adapter {
   return ({ collection, prefix = '' }): GeneratedAdapter => ({
     name: 'convex',
+
+    ...(generateURL && {
+      generateURL: ({ filename, prefix: urlPrefix = '' }) =>
+        generateURL({
+          collection,
+          data: { prefix: urlPrefix },
+          filename,
+          prefix: urlPrefix,
+        }),
+    }),
 
     handleDelete: ({ doc: { prefix: docPrefix = '' }, filename }) =>
       deleteFile({

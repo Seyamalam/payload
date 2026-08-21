@@ -7,6 +7,8 @@ import {
   getFileKey,
 } from '@payloadcms/plugin-cloud-storage/utilities'
 
+import { buildRangeResponse } from './range.js'
+
 interface GetFileArgs {
   client: ConvexHttpClient
   collection: CollectionConfig
@@ -76,10 +78,6 @@ export async function getFile({
       headers.set('Content-Type', metadata.contentType)
     }
 
-    if (typeof metadata.size === 'number') {
-      headers.set('Content-Length', String(metadata.size))
-    }
-
     if (metadata.etag) {
       headers.set('ETag', metadata.etag)
     }
@@ -87,8 +85,6 @@ export async function getFile({
     if (metadata.contentType === 'image/svg+xml') {
       headers.set('Content-Security-Policy', "script-src 'none'")
     }
-
-    const etagFromHeaders = req.headers.get('etag') || req.headers.get('if-none-match')
 
     let finalHeaders = headers
 
@@ -100,6 +96,8 @@ export async function getFile({
       finalHeaders = collection.upload.modifyResponseHeaders({ headers }) || headers
     }
 
+    const etagFromHeaders = req.headers.get('etag') || req.headers.get('if-none-match')
+
     if (etagFromHeaders && metadata.etag && etagFromHeaders === metadata.etag) {
       return new Response(null, {
         headers: finalHeaders,
@@ -107,9 +105,20 @@ export async function getFile({
       })
     }
 
-    return new Response(blob.body, {
-      headers: finalHeaders,
-      status: 200,
+    const hasKnownSize = typeof metadata.size === 'number'
+
+    if (!hasKnownSize) {
+      return new Response(blob.body, {
+        headers: finalHeaders,
+        status: 200,
+      })
+    }
+
+    return buildRangeResponse({
+      baseHeaders: finalHeaders,
+      body: blob.body,
+      fileSize: metadata.size as number,
+      rangeHeader: req.headers.get('range'),
     })
   } catch (_err: unknown) {
     return new Response('Internal Server Error', { status: 500 })
