@@ -1,3 +1,5 @@
 import { defineSchema } from 'convex/server'
 
-export default defineSchema({})
+import { payloadTables } from './tables.js'
+
+export default defineSchema(payloadTables)
