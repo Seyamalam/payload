@@ -23,6 +23,7 @@ Fork Payload CMS (MIT) so it runs entirely on Convex (convex.dev): database, fil
 ## Core architecture findings (verified in this repo)
 
 ### Database adapter contract
+
 - `BaseDatabaseAdapter` interface: `packages/payload/src/database/types.ts:17-166`; method signatures lines 168-750.
 - Public augmentation point: `export interface DatabaseAdapter extends BaseDatabaseAdapter {}` at `packages/payload/src/index.ts:1405`.
 - Factory result type: `{ name?, allowIDOnCreate?, defaultIDType, init({ payload }) => adapterObject }` — `DatabaseAdapterResult` at `packages/payload/src/database/types.ts:711-721`.
@@ -37,16 +38,19 @@ Fork Payload CMS (MIT) so it runs entirely on Convex (convex.dev): database, fil
 - Template for a standalone adapter: `packages/db-mongodb` (10,390 LOC, shares nothing with drizzle). Thin-driver examples: `db-vercel-postgres` (556 LOC), `db-d1-sqlite` (615 LOC).
 
 ### Storage adapter contract
+
 - Core registration: `StorageAdapter { collections: string[], init(config), name }` — `packages/payload/src/config/types.ts:196-203`. Registered via top-level `storage: [convexStorage({...})]`.
 - Real adapter contract: `GeneratedAdapter { handleDelete, handleUpload, name, staticHandler, fields?, generateURL?, onInit?, uploadInstructions? }` — `packages/plugin-cloud-storage/src/types.ts:63-89`. Factory per collection: `({ collection, prefix }) => GeneratedAdapter`.
 - Wire-up template: `packages/storage-r2` (~715 LOC total; zero SDK deps; defines minimal bucket interface locally). Delegates to `cloudStoragePlugin` from `@payloadcms/plugin-cloud-storage`.
 - Upload flow: plugin's afterChange hook calls `adapter.handleUpload({ collection, data, file, req })` per file (main + sizes); returned partial merged into doc. Delete flow: afterDelete hook → `handleDelete` per filename. Read flow: without `generateURL`, URLs stay local and bytes proxy through `staticHandler` (preserves access control) — R2 does exactly this.
 
 ### KV adapter contract
+
 - `KVAdapter { clear, delete(key), get<T>(key), has(key), keys(), set(key, value) }` — `packages/payload/src/kv/index.ts:6-47`.
 - Factory result: `{ init({ payload }): KVAdapter, kvCollection? }` — goes in config as `kv:`. Template: `packages/kv-redis/src/index.ts` (79 LOC over ioredis).
 
 ### Convex platform constraints (verified Aug 2026, docs.convex.dev)
+
 - Document size limit **1 MiB**; 1024 fields; nesting depth 16; 8192 array elements.
 - Indexes: 32/table, 16 fields/index; no ad-hoc predicates — pre-declared indexes + `.filter()` fallback (scans ≤32k docs/txn, ≤16 MiB read/txn).
 - Text search: max 4 search indexes/table, 16 filter fields, results ≤1024/query.
@@ -55,7 +59,8 @@ Fork Payload CMS (MIT) so it runs entirely on Convex (convex.dev): database, fil
 - IDs are opaque strings → `defaultIDType: 'text'`.
 
 ### Chosen adapter architecture (DECISION)
-The adapter ships its own Convex functions under `packages/db-convex/convex/` (schema.ts + payload/* modules). User apps include these functions in their Convex deployment (documented setup step). The Node-side adapter talks to Convex via `ConvexHttpClient` using **string function references** (`client.mutation("payload/collections:create", args)`) — avoids generated-api coupling.
+
+The adapter ships its own Convex functions under `packages/db-convex/convex/` (schema.ts + payload/\* modules). User apps include these functions in their Convex deployment (documented setup step). The Node-side adapter talks to Convex via `ConvexHttpClient` using **string function references** (`client.mutation("payload/collections:create", args)`) — avoids generated-api coupling.
 
 - Each CRUD op = ONE Convex mutation = one ACID transaction (solves job-claim atomicity for free).
 - v1 trade-off (accepted): multi-db-call request sequences (doc + version) are separate transactions; `beginTransaction` returns `null`.
@@ -79,3 +84,6 @@ The adapter ships its own Convex functions under `packages/db-convex/convex/` (s
 - 2026-08-21: Verified against convex@1.44.0 typings: ConvexHttpClient has NO setAdminAuth (only setAuth JWT); constructor requires address string; codegen-free function builders available from 'convex/server' (queryGeneric/mutationGeneric/defineSchema). String function references cast via `as unknown as FunctionReference<'query'|'mutation'>`.
 - 2026-08-21: Wave 2+3 complete. Convex backend modules: collections CRUD, versions family (+global variants), queryDrafts, globals, jobs — all in `packages/db-convex/convex/`. Data model: wrapper docs `{ id, createdAt, updatedAt, data }` with `by_id` index; views merge data+metadata for where/sort. Node side: all adapter methods wired via string refs (`src/refs.ts` helpers). Generic op types require generic impl signatures matching constraints/defaults EXACTLY (e.g. `<T = JsonObject>`, FindGlobal needs `<T extends Record<string, unknown> = any>` and returns Promise<T>). Build+lint green, pushed.
 - NEXT SESSION: (1) schema generator emitting per-collection tables from Payload config, (2) integration test against real/self-hosted Convex backend, (3) localization semantics, (4) storage multipart + range requests, (5) convex/ folder has tsconfig.convex.json for standalone typechecking (`pnpm exec tsc -p tsconfig.convex.json` inside packages/db-convex).
+- 2026-08-21: Schema generator done (`src/generateSchema.ts`: `buildConvexTableDefinitions` IR + `renderConvexSchemaSource` codegen + `generateConvexSchema`; promotes top-level non-localized scalar fields as optional indexed columns; deterministic alphabetical 32-index truncation with warnings; slug/field-name sanitization shared with runtime naming).
+- 2026-08-21: Live-backend integration tests done (`packages/db-convex/src/integration.spec.ts`, vitest `unit` project, `describe.skipIf(!CONVEX_URL)`). Local setup that works: temp app dir + `npx convex dev --once --configure new --project <name> --dev-deployment local`, copy `packages/db-convex/convex/*` into its convex/, MERGE generated tables into its schema.ts (a blind `cp -R` of the package's convex/ CLOBBERS the merged schema — restore it after copying), keep one `npx convex dev` watcher running (backend dies with it). Convex gotchas found: (1) `by_id` is a RESERVED index name → use `by_payload_id`; (2) `pagination:false` queries MUST still honor `page` offset — core's enforceMaxVersions asks page=maxPerDoc+1 expecting empty, and a page-clamping implementation deletes freshly created versions immediately (this silently nuked every version on create/update); (3) version docs returned by findVersions must be wrapped `{...,version: snapshot}` while queryDrafts returns flattened doc views; (4) deleteVersions for globals targets shared payload_global_versions scoped by parent.
+- NEXT: (1) localization semantics (locale/fallbackLocale resolution in convex functions; data currently stored verbatim), (2) storage-convex multipart/large-file + range requests, (3) kv-convex keys() pagination/prefix, (4) README per package.
