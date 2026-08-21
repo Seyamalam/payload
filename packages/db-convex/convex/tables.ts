@@ -32,7 +32,7 @@ export const payloadTables = {
     data: v.any(),
     id: v.string(),
     updatedAt: v.string(),
-  }).index('by_id', ['id']),
+  }).index('by_payload_id', ['id']),
   payload_kv: defineTable({
     key: v.string(),
     value: v.string(),

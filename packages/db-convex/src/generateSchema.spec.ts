@@ -35,7 +35,7 @@ describe('buildConvexTableDefinitions', () => {
       'id',
       'updatedAt',
     ])
-    expect(table.indexes).toEqual([{ fields: ['id'], name: 'by_id' }])
+    expect(table.indexes).toEqual([{ fields: ['id'], name: 'by_payload_id' }])
   })
 
   it('should emit a versions table for versioned collections', () => {
@@ -50,7 +50,7 @@ describe('buildConvexTableDefinitions', () => {
     const versions = tables[1]
 
     expect(versions.indexes.map((index) => index.name)).toEqual([
-      'by_id',
+      'by_payload_id',
       'by_parent',
       'by_parent_latest',
     ])
@@ -81,7 +81,7 @@ describe('buildConvexTableDefinitions', () => {
     expect(columns.published).toBe('v.optional(v.boolean())')
     expect(columns.status).toBe('v.optional(v.string())')
     expect(tables[0].indexes.map((index) => index.name)).toEqual([
-      'by_id',
+      'by_payload_id',
       'by_priority',
       'by_published',
       'by_status',
@@ -117,6 +117,22 @@ describe('buildConvexTableDefinitions', () => {
     expect(tables[0].indexes).toHaveLength(1)
   })
 
+  it('should sanitize slugs and field names to valid convex identifiers', () => {
+    const { tables } = buildConvexTableDefinitions({
+      config: {
+        collections: [
+          collection({
+            fields: [{ name: 'sort-order', type: 'number' }],
+            slug: 'my-posts',
+          }),
+        ],
+      },
+    })
+
+    expect(tables.map((table) => table.name)).toEqual(['payload_my_posts'])
+    expect(tables[0].indexes.map((index) => index.name)).toEqual(['by_payload_id', 'by_sort_order'])
+  })
+
   it('should truncate indexes deterministically at the Convex limit and warn', () => {
     const fields = Array.from({ length: MAX_INDEXES_PER_TABLE + 5 }, (_, index) => ({
       name: `field${String(index).padStart(2, '0')}`,
@@ -128,7 +144,7 @@ describe('buildConvexTableDefinitions', () => {
     })
 
     expect(tables[0].indexes).toHaveLength(MAX_INDEXES_PER_TABLE)
-    expect(tables[0].indexes[0]).toEqual({ fields: ['id'], name: 'by_id' })
+    expect(tables[0].indexes[0]).toEqual({ fields: ['id'], name: 'by_payload_id' })
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toContain('payload_wide')
   })
@@ -155,7 +171,7 @@ describe('renderConvexSchemaSource', () => {
     const postsBlock = source.split('payload_pages')[0]
 
     expect(postsBlock.indexOf('createdAt')).toBeLessThan(postsBlock.indexOf('title'))
-    expect(source).toContain(".index('by_id', ['id'])")
+    expect(source).toContain(".index('by_payload_id', ['id'])")
     expect(source).toContain(".index('by_title', ['title'])")
     expect(source).toContain(".index('by_parent_latest', ['parent', 'latest'])")
   })

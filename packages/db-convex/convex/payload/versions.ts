@@ -28,6 +28,18 @@ function versionView(stored: StoredVersion): PayloadDoc {
   }
 }
 
+function versionWrapper(stored: StoredVersion): PayloadDoc {
+  return {
+    autosave: stored.autosave,
+    createdAt: stored.createdAt,
+    id: stored.id,
+    latest: stored.latest,
+    parent: stored.parent,
+    updatedAt: stored.updatedAt,
+    version: stored.data,
+  }
+}
+
 function paginate(
   docs: PayloadDoc[],
   limit: number | undefined,
@@ -38,13 +50,15 @@ function paginate(
   const size = limit ?? 10
 
   if (paginationDisabled) {
+    const startIndex = ((page ?? 1) - 1) * size
+
     return {
-      docs: docs.slice(0, size),
+      docs: docs.slice(startIndex, startIndex + size),
       hasNextPage: false,
       hasPrevPage: false,
       nextPage: null,
-      page: 1,
-      pagingCounter: 1,
+      page: page ?? 1,
+      pagingCounter: startIndex + 1,
       prevPage: null,
       totalDocs,
       totalPages: 1,
@@ -139,10 +153,10 @@ export const findVersions = queryGeneric({
   },
   handler: async (ctx, args) => {
     const stored = await fetchStored(ctx.db, versionsTableName(args.collectionSlug))
-    const views = stored.map((doc) => versionView(doc as unknown as StoredVersion))
+    const views = stored.map((doc) => versionWrapper(doc as unknown as StoredVersion))
     const filtered = views.filter((view) => matchesWhere(view, args.where as Where))
 
-    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination)
+    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination === false)
   },
 })
 
@@ -156,7 +170,7 @@ export const countVersions = queryGeneric({
 
     return {
       totalDocs: stored.filter((doc) =>
-        matchesWhere(versionView(doc as never), args.where as Where),
+        matchesWhere(versionWrapper(doc as never), args.where as Where),
       ).length,
     }
   },
@@ -183,7 +197,7 @@ export const updateVersion = mutationGeneric({
       const stored = await fetchStored(db, table)
 
       target = stored.find((doc) =>
-        matchesWhere(versionView(doc as unknown as StoredVersion), args.where as Where),
+        matchesWhere(versionWrapper(doc as unknown as StoredVersion), args.where as Where),
       ) as unknown as StoredVersion | undefined
     }
 
@@ -201,10 +215,7 @@ export const updateVersion = mutationGeneric({
 
     await replaceStored(db, target, updated)
 
-    return {
-      ...versionView(updated as unknown as StoredVersion),
-      version: updated.data,
-    }
+    return versionWrapper(updated as unknown as StoredVersion)
   },
 })
 
@@ -230,7 +241,9 @@ export const deleteVersions = mutationGeneric({
       : (args.where as Where)
 
     const stored = await fetchStored(db, table)
-    const matching = stored.filter((doc) => matchesWhere(toView(doc), where))
+    const matching = stored.filter((doc) =>
+      matchesWhere(versionWrapper(doc as unknown as StoredVersion), where),
+    )
 
     for (const doc of matching) {
       await deleteStoredDoc(db, doc)
@@ -255,7 +268,7 @@ export const queryDrafts = queryGeneric({
       .map((doc) => versionView(doc as unknown as StoredVersion))
     const filtered = latestViews.filter((view) => matchesWhere(view, args.where as Where))
 
-    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination)
+    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination === false)
   },
 })
 
@@ -312,11 +325,11 @@ export const findGlobalVersions = queryGeneric({
   handler: async (ctx, args) => {
     const stored = await fetchStored(ctx.db, 'payload_global_versions')
     const views = stored
-      .map((doc) => versionView(doc as unknown as StoredVersion))
+      .map((doc) => versionWrapper(doc as unknown as StoredVersion))
       .filter((view) => view.parent === args.global)
     const filtered = views.filter((view) => matchesWhere(view, args.where as Where))
 
-    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination)
+    return paginate(sortDocs(filtered, args.sort), args.limit, args.page, args.pagination === false)
   },
 })
 
@@ -332,7 +345,7 @@ export const countGlobalVersions = queryGeneric({
       totalDocs: stored.filter(
         (doc) =>
           (doc as unknown as StoredVersion).parent === args.global &&
-          matchesWhere(versionView(doc as unknown as StoredVersion), args.where as Where),
+          matchesWhere(versionWrapper(doc as unknown as StoredVersion), args.where as Where),
       ).length,
     }
   },
@@ -359,7 +372,7 @@ export const updateGlobalVersion = mutationGeneric({
       const stored = await fetchStored(db, table)
 
       target = stored.find((doc) =>
-        matchesWhere(versionView(doc as unknown as StoredVersion), args.where as Where),
+        matchesWhere(versionWrapper(doc as unknown as StoredVersion), args.where as Where),
       ) as unknown as StoredVersion | undefined
     }
 
@@ -377,9 +390,6 @@ export const updateGlobalVersion = mutationGeneric({
 
     await replaceStored(db, target, updated)
 
-    return {
-      ...versionView(updated as unknown as StoredVersion),
-      version: updated.data,
-    }
+    return versionWrapper(updated as unknown as StoredVersion)
   },
 })

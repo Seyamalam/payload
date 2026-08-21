@@ -33,10 +33,7 @@ type IndexedQuery = {
   }
 }
 
-export async function fetchStored(
-  db: QueryDb | MutationDb,
-  table: string,
-): Promise<StoredDoc[]> {
+export async function fetchStored(db: QueryDb | MutationDb, table: string): Promise<StoredDoc[]> {
   return (await db.query(table).take(SCAN_LIMIT)) as unknown as StoredDoc[]
 }
 
@@ -46,7 +43,7 @@ export async function findStoredById(
   id: string,
 ): Promise<StoredDoc | undefined> {
   const result = await (db.query(table) as unknown as IndexedQuery)
-    .withIndex('by_id', (q) => q.eq('id', id))
+    .withIndex('by_payload_id', (q) => q.eq('id', id))
     .unique()
 
   return (result ?? undefined) as StoredDoc | undefined

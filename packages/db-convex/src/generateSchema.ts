@@ -131,18 +131,23 @@ function truncateIndexes(
   return indexes.slice(0, MAX_INDEXES_PER_TABLE)
 }
 
+export function sanitizeIdentifier(value: string): string {
+  return value.replace(/\W/g, '_')
+}
+
 function collectionTable(collection: CollectionConfig, warnings: string[]): ConvexTableDef {
   const promoted = promotableColumns(collection.fields ?? [])
+  const tableName = `payload_${sanitizeIdentifier(collection.slug)}`
   const indexes: ConvexIndex[] = [
-    { name: 'by_id', fields: ['id'] },
+    { name: 'by_payload_id', fields: ['id'] },
     ...promoted.map((column) => ({
-      name: `by_${column.name}`,
-      fields: [column.name].slice(0, MAX_FIELDS_PER_INDEX),
+      name: `by_${sanitizeIdentifier(column.name)}`,
+      fields: [sanitizeIdentifier(column.name)].slice(0, MAX_FIELDS_PER_INDEX),
     })),
   ]
 
   return {
-    name: `payload_${collection.slug}`,
+    name: tableName,
     columns: [
       { name: 'createdAt', validator: 'v.string()' },
       { name: 'data', validator: 'v.any()' },
@@ -150,13 +155,13 @@ function collectionTable(collection: CollectionConfig, warnings: string[]): Conv
       { name: 'updatedAt', validator: 'v.string()' },
       ...promoted,
     ],
-    indexes: truncateIndexes(indexes, `payload_${collection.slug}`, warnings),
+    indexes: truncateIndexes(indexes, tableName, warnings),
   }
 }
 
 function versionsTable(collection: CollectionConfig): ConvexTableDef {
   return {
-    name: `payload_${collection.slug}_v`,
+    name: `payload_${sanitizeIdentifier(collection.slug)}_v`,
     columns: [
       { name: 'autosave', validator: 'v.optional(v.boolean())' },
       { name: 'createdAt', validator: 'v.string()' },
@@ -167,7 +172,7 @@ function versionsTable(collection: CollectionConfig): ConvexTableDef {
       { name: 'updatedAt', validator: 'v.string()' },
     ],
     indexes: [
-      { name: 'by_id', fields: ['id'] },
+      { name: 'by_payload_id', fields: ['id'] },
       { name: 'by_parent', fields: ['parent'] },
       { name: 'by_parent_latest', fields: ['parent', 'latest'] },
     ],

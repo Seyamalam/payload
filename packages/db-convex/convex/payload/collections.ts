@@ -1,13 +1,7 @@
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 
-import {
-  deleteStoredDoc,
-  fetchStored,
-  findStoredById,
-  replaceStored,
-  toView,
-} from '../lib/db.js'
+import { deleteStoredDoc, fetchStored, findStoredById, replaceStored, toView } from '../lib/db.js'
 import type { DocBody, MutationDb, StoredDoc } from '../lib/db.js'
 import { collectionTableName, generateId, nowISO } from '../lib/model.js'
 import { matchesWhere, sortDocs } from '../lib/where.js'
@@ -15,7 +9,10 @@ import type { PayloadDoc, Where } from '../lib/where.js'
 
 const whereValidator = v.optional(v.any())
 
-function resolveTimestamps(data: PayloadDoc, explicit?: { createdAt?: string; updatedAt?: string }) {
+function resolveTimestamps(
+  data: PayloadDoc,
+  explicit?: { createdAt?: string; updatedAt?: string },
+) {
   return {
     createdAt: explicit?.createdAt ?? (data.createdAt as string | undefined) ?? nowISO(),
     updatedAt: explicit?.updatedAt ?? (data.updatedAt as string | undefined) ?? nowISO(),
@@ -75,13 +72,15 @@ export const find = queryGeneric({
     const limit = args.limit ?? 10
 
     if (args.pagination === false) {
+      const startIndex = ((args.page ?? 1) - 1) * limit
+
       return {
-        docs: sorted.slice(0, limit),
+        docs: sorted.slice(startIndex, startIndex + limit),
         hasNextPage: false,
         hasPrevPage: false,
         nextPage: null,
-        page: 1,
-        pagingCounter: 1,
+        page: args.page ?? 1,
+        pagingCounter: startIndex + 1,
         prevPage: null,
         totalDocs,
         totalPages: 1,
@@ -291,9 +290,7 @@ export const findDistinct = queryGeneric({
   },
   handler: async (ctx, args) => {
     const stored = await fetchStored(ctx.db, collectionTableName(args.collection))
-    const filtered = stored
-      .map(toView)
-      .filter((view) => matchesWhere(view, args.where as Where))
+    const filtered = stored.map(toView).filter((view) => matchesWhere(view, args.where as Where))
 
     const seen = new Set<string>()
     const values: unknown[] = []
