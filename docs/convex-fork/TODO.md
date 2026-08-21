@@ -12,17 +12,17 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] `packages/storage-convex`: full GeneratedAdapter over Convex file storage (modeled on storage-r2)
 - [x] `packages/kv-convex`: full KVAdapter over a Convex table (modeled on kv-redis)
 
-## Phase 2 — Core db-convex logic (Wave 2, parallel after scaffold lands)
-- [ ] Schema generator: Payload flattened fields → Convex table defs + index strategy + schema.ts emitter
-- [ ] Query translation: Payload `Where` tree → Convex index-range + filter predicates; sort mapping; operator coverage matrix
+## Phase 2 — Core db-convex logic (Wave 2)
+- [~] Schema generator: DECIDED wrapper-shape model (`{ id, createdAt, updatedAt, data }` per doc, `by_id` index). Default tables shipped in `convex/tables.ts` (kv/files/globals/global_versions/jobs). STILL NEEDED: Node-side generator that emits per-collection `payload_<slug>` + `payload_<slug>_v` table defs from Payload config for user apps
+- [x] Query translation: `convex/lib/where.ts` — full operator evaluator (equals/not_equals/contains/like/not_like/in/not_in/all/exists/gt/gte/lt/lte) + sortDocs; geo operators throw; v1 strategy = bounded scan (`SCAN_LIMIT` 10k) + in-function filter
 
 ## Phase 3 — Operations (Wave 3)
-- [ ] Convex-side functions: collections CRUD (create/find/findOne/updateOne/updateMany/upsert/deleteOne/deleteMany/count/findDistinct)
-- [ ] Node-side adapter methods wiring to those functions
-- [ ] Versions family + queryDrafts (collections + globals)
-- [ ] Globals family
-- [ ] updateJobs atomic job claiming
-- [ ] Localization strategy (locale/fallbackLocale semantics)
+- [x] Convex-side functions: collections CRUD (`convex/payload/collections.ts`), versions+drafts (`versions.ts` incl. global variants), globals (`globals.ts`), jobs atomic claim (`jobs.ts`)
+- [x] Node-side adapter methods wiring to those functions (all ~30 methods real)
+- [x] Versions family + queryDrafts (collections + globals)
+- [x] Globals family
+- [x] updateJobs atomic job claiming (single mutation)
+- [ ] Localization: v1 stores data verbatim; locale/fallbackLocale resolution NOT yet implemented
 
 ## Phase 4 — Storage/KV integration polish
 - [ ] storage-convex: multipart/large-file path, staticHandler proxying, generateURL option
