@@ -75,3 +75,5 @@ The adapter ships its own Convex functions under `packages/db-convex/convex/` (s
 ## Session log
 
 - 2026-08-21: Analysis complete; branch `feat/convex-backend` created; coordination docs written; Wave 1 (db-convex scaffold, storage-convex, kv-convex) dispatched.
+- 2026-08-21: Wave 1 complete. db-convex scaffold (lifecycle wired, ops stubbed), storage-convex (upload via generateUploadUrl flow, access-control-preserving staticHandler), kv-convex (all six methods) — all build+lint green. NOTE: subagent infra returned empty results repeatedly; work completed directly by orchestrator.
+- 2026-08-21: Verified against convex@1.44.0 typings: ConvexHttpClient has NO setAdminAuth (only setAuth JWT); constructor requires address string; codegen-free function builders available from 'convex/server' (queryGeneric/mutationGeneric/defineSchema). String function references cast via `as unknown as FunctionReference<'query'|'mutation'>`.

@@ -8,9 +8,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Coordination docs (MEMORY.md, TODO.md, CHECKLIST.md, AGENTS.md)
 
 ## Phase 1 — Package scaffolds (Wave 1, parallel)
-- [~] `packages/db-convex`: package.json/tsconfig/exports, `Args` + `ConvexAdapter` types + module augmentation, factory via `createDatabaseAdapter`, `connect.ts` with ConvexHttpClient, convex/ function folder skeleton + placeholder schema
-- [ ] `packages/storage-convex`: full GeneratedAdapter over Convex file storage (modeled on storage-r2)
-- [ ] `packages/kv-convex`: full KVAdapter over a Convex table (modeled on kv-redis)
+- [x] `packages/db-convex`: package.json/tsconfig/exports, `Args` + `ConvexAdapter` types + module augmentation, factory via `createDatabaseAdapter`, `connect.ts` with ConvexHttpClient, convex/ function folder skeleton + placeholder schema
+- [x] `packages/storage-convex`: full GeneratedAdapter over Convex file storage (modeled on storage-r2)
+- [x] `packages/kv-convex`: full KVAdapter over a Convex table (modeled on kv-redis)
 
 ## Phase 2 — Core db-convex logic (Wave 2, parallel after scaffold lands)
 - [ ] Schema generator: Payload flattened fields → Convex table defs + index strategy + schema.ts emitter
