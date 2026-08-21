@@ -26,11 +26,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 - [x] Versions family + queryDrafts (collections + globals)
 - [x] Globals family
 - [x] updateJobs atomic job claiming (single mutation)
-- [ ] Localization: v1 stores data verbatim; locale/fallbackLocale resolution NOT yet implemented
+- [x] Localization: node-side where/sort/distinct path translation via core `getLocalizedPaths` (`src/localization.ts`); storage stays verbatim locale-keyed maps (core beforeChange/afterRead handles unflatten/flatten); queryDrafts filters on wrapper view with `version.` prefix. Limitation: wheres match only the single requested/default locale (same as mongo/drizzle adapters).
 
 ## Phase 4 — Storage/KV integration polish
 
-- [ ] storage-convex: multipart/large-file path, staticHandler proxying, generateURL option
+- [x] storage-convex: Range requests in staticHandler (206/416 via core `getRangeRequestInfo`, streamed byte slices), `generateURL` option, upload storageId round-trip + filesize validation
 - [ ] kv-convex: keys() pagination, prefix handling
 
 ## Phase 5 — Tests & verification
