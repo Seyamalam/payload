@@ -42,6 +42,6 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Phase 6 — Docs & fork hygiene
 
-- [ ] README per package + root fork README section (setup: convex dev, deploy key env vars)
-- [ ] License/attribution audit (LICENSE.md intact, NOTICE if needed)
-- [ ] Push branch, open PR against fork main
+- [x] README per package + root fork README section (setup: convex dev, deploy key env vars)
+- [x] License/attribution audit (LICENSE.md intact + copied into each new package with Payload CMS copyright; `license: MIT` in each manifest; "Based on Payload CMS" attribution in every README; convex client dep is Apache-2.0; no TODO/FIXME left in committed sources)
+- [x] Push branch (PR against fork main: https://github.com/Seyamalam/payload/compare/main...feat/convex-backend)

@@ -2,7 +2,12 @@
 
 Convex file storage adapter for Payload. Part of a fork of Payload CMS (MIT) running on [Convex](https://convex.dev).
 
-> **Status: Node-side adapter complete.** Requires the `payload/files:*` Convex functions shipped with `@payloadcms/db-convex` to be deployed to your Convex deployment.
+## Features
+
+- Uploads go directly to Convex file storage through a generated upload URL (bytes never pass through a mutation argument)
+- Reads are proxied through Payload's `staticHandler`, preserving collection read access control — no public blob URLs are exposed by default
+- HTTP Range requests (video seeking, resumable downloads): serves `206 Partial Content`, rejects unsatisfiable ranges with `416`
+- Optional `generateURL` for collections that disable Payload access control
 
 ## Install
 
@@ -27,19 +32,30 @@ export default buildConfig({
 })
 ```
 
-Files are uploaded directly to Convex file storage through a generated upload URL (bytes never pass through a mutation argument). Reads are proxied through Payload's `staticHandler`, preserving collection read access control — no public blob URLs are exposed by default.
+### Public URLs
+
+By default file bytes are proxied through the static handler so Payload access control applies. If a collection sets `disablePayloadAccessControl: true`, you can serve files from a public URL instead:
+
+```ts
+convexStorage({
+  collections: {
+    media: { disablePayloadAccessControl: true },
+  },
+  generateURL: ({ collection, filename, prefix }) => {
+    return `${process.env.CDN_URL}/${prefix}/${filename}`
+  },
+})
+```
 
 ## Environment
 
-| Variable | Purpose |
-| --- | --- |
+| Variable     | Purpose                                                            |
+| ------------ | ------------------------------------------------------------------ |
 | `CONVEX_URL` | Convex deployment URL, e.g. `https://small-mouse-123.convex.cloud` |
-| `CONVEX_DEPLOY_KEY` | Reserved for function-level authorization (not yet used) |
 
 ## Not yet supported
 
 - Client (browser) multipart uploads (`clientUploads`)
-- Range requests (video seeking)
 
 ## License
 
