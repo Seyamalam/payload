@@ -3,6 +3,11 @@ import { v } from 'convex/values'
 
 const PREFIX_END = '\uf8ff'
 
+const KEYS_PAGE_SIZE = 1_000
+const MAX_KEYS = 100_000
+const CLEAR_BATCH_SIZE = 1_000
+const MAX_CLEAR_BATCHES = 16
+
 export const get = queryGeneric({
   args: { key: v.string() },
   handler: async (ctx, args) => {
@@ -60,29 +65,51 @@ export const deleteByKey = mutationGeneric({
 export const keys = queryGeneric({
   args: { prefix: v.string() },
   handler: async (ctx, args) => {
-    if (!args.prefix) {
-      const docs = await ctx.db.query('payload_kv').take(10_000)
-      return docs.map((doc) => doc.key)
+    const allKeys: string[] = []
+    let cursor = args.prefix
+
+    while (allKeys.length < MAX_KEYS) {
+      const docs = await ctx.db
+        .query('payload_kv')
+        .withIndex('by_key', (q) => q.gte('key', cursor).lt('key', `${args.prefix}${PREFIX_END}`))
+        .take(KEYS_PAGE_SIZE)
+
+      if (docs.length === 0) {
+        break
+      }
+
+      for (const doc of docs) {
+        allKeys.push(doc.key)
+      }
+
+      if (docs.length < KEYS_PAGE_SIZE) {
+        break
+      }
+
+      cursor = docs[docs.length - 1].key
+
+      if (cursor === `${args.prefix}${PREFIX_END}`) {
+        break
+      }
     }
 
-    const docs = await ctx.db
-      .query('payload_kv')
-      .withIndex('by_key', (q) =>
-        q.gte('key', args.prefix).lt('key', `${args.prefix}${PREFIX_END}`),
-      )
-      .take(10_000)
-
-    return docs.map((doc) => doc.key)
+    return allKeys
   },
 })
 
 export const clear = mutationGeneric({
   args: {},
   handler: async (ctx) => {
-    const docs = await ctx.db.query('payload_kv').take(16_000)
+    for (let batch = 0; batch < MAX_CLEAR_BATCHES; batch++) {
+      const docs = await ctx.db.query('payload_kv').take(CLEAR_BATCH_SIZE)
 
-    for (const doc of docs) {
-      await ctx.db.delete(doc._id)
+      if (docs.length === 0) {
+        break
+      }
+
+      for (const doc of docs) {
+        await ctx.db.delete(doc._id)
+      }
     }
   },
 })

@@ -54,11 +54,19 @@ export class ConvexKVAdapter implements KVAdapter {
       prefix: this.keyPrefix,
     })) as string[]
 
-    if (this.keyPrefix) {
-      return prefixedKeys.map((key) => key.replace(this.keyPrefix, ''))
+    if (!this.keyPrefix) {
+      return prefixedKeys
     }
 
-    return prefixedKeys
+    const strippedKeys: string[] = []
+
+    for (const key of prefixedKeys) {
+      if (key.startsWith(this.keyPrefix)) {
+        strippedKeys.push(key.slice(this.keyPrefix.length))
+      }
+    }
+
+    return strippedKeys
   }
 
   async set(key: string, data: KVStoreValue): Promise<void> {
@@ -89,7 +97,6 @@ export const convexKVAdapter = (options: ConvexKVAdapterOptions = {}): KVAdapter
   }
 
   return {
-    init: () =>
-      new ConvexKVAdapter(keyPrefix, new ConvexHttpClient(url)),
+    init: () => new ConvexKVAdapter(keyPrefix, new ConvexHttpClient(url)),
   }
 }
