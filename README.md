@@ -39,6 +39,24 @@ Payload is the first-ever Next.js native CMS that can install directly in your e
   <li>Build faster, never hit a roadblock</li>
 </ul>
 
+## Convex backend fork (this branch)
+
+`feat/convex-backend` replaces the default database, file storage and KV adapters so Payload runs entirely on [Convex](https://convex.dev):
+
+| Package                      | Replaces                                                | Config key                                  |
+| ---------------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| `@payloadcms/db-convex`      | Database adapter (`db-postgres`, `db-mongodb`, ...)     | `db: convexAdapter({ url })`                |
+| `@payloadcms/storage-convex` | File storage adapters (`storage-s3`, `storage-r2`, ...) | `storage: [convexStorage({ collections })]` |
+| `@payloadcms/kv-convex`      | KV adapter (`kv-redis`)                                 | `kv: convexKVAdapter({ url })`              |
+
+Setup:
+
+1. Configure your Payload config with the three adapters above (`url` defaults to `process.env.CONVEX_URL`).
+2. Include the Convex functions from `packages/db-convex/convex` in your app's `convex/` folder and merge the built-in tables (`convex/tables.ts`) plus generated per-collection tables (`generateConvexSchema({ config })` from `@payloadcms/db-convex`) into `convex/schema.ts`.
+3. Run `npx convex dev`.
+
+See each package's README for details. Project coordination notes live in [`docs/convex-fork/`](./docs/convex-fork/MEMORY.md).
+
 ## Quickstart
 
 Before beginning to work with Payload, make sure you have all of the [required software](https://payloadcms.com/docs/getting-started/installation).
